@@ -1,0 +1,37 @@
+name: Build Agent15
+on:
+  push:
+    branches: [main]
+    paths: ['Agent15.zip', '.github/workflows/build-all.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build DEB and TIPA
+        run: |
+          rm -rf src && mkdir src
+          unzip -q Agent15.zip -d src
+          bash src/build.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Agent15-0.1.0
+          path: |
+            Agent15_0.1.0_rootless.deb
+            Agent15_0.1.0.tipa
+            Agent15_0.1.0.ipa
+            build-deb.log
+            build-app.log
+          if-no-files-found: warn
+      - name: Publish release
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v0.1.0-build${{ github.run_number }}"
+          gh release create "$TAG" Agent15_0.1.0_rootless.deb Agent15_0.1.0.tipa Agent15_0.1.0.ipa --title "Agent15 0.1.0 build ${{ github.run_number }}" --notes "Agent15 0.1.0 tweak deb + app tipa. Real device unconfirmed." || echo "release failed"
